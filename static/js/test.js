@@ -1,4 +1,51 @@
-﻿const SEVERITY_RANK = {
+﻿/* DASS-21 assessment: one question at a time, then an inline results view. */
+
+const QUESTIONS = [
+  "I felt that I had nothing to look forward to",
+  "I was unable to become enthusiastic about anything",
+  "I feel like I am not worth anything as a person",
+  "I believe that life is meaningless",
+  "I couldn't seem to experience any positive feelings at all",
+  "I found it difficult to work up the initiative to do things",
+  "I was downhearted and blue",
+  "I was aware of dryness of my mouth",
+  "I experienced breathing difficulty (e.g. excessively rapid breathing, breathlessness in the absence of physical exertion)",
+  "I experienced trembling (e.g. in the hands)",
+  "I was worried about situations in which I might panic and make a fool of myself",
+  "I felt I was close to panic",
+  "I was aware of the action of my heart in the absence of physical exertion (e.g. sense of heart rate increase, heart missing a beat)",
+  "I felt scared without any good reason",
+  "I found it hard to wind down",
+  "I tended to over-react to situations",
+  "I felt that I was using a lot of nervous energy",
+  "I found myself getting agitated",
+  "I found it difficult to relax",
+  "I was intolerant of anything that kept me from getting on with what I was doing",
+  "I felt that I was rather touchy",
+];
+
+const GROUP_SIZE = 7;
+const GROUP_NAMES = ["Depression", "Anxiety", "Stress"];
+
+/* Values sent to the backend, with the standard DASS-21 response wording. */
+const CHOICES = [
+  { value: "Never", gloss: "Did not apply to me at all" },
+  { value: "Sometimes", gloss: "Applied to me to some degree, or some of the time" },
+  { value: "Often", gloss: "Applied to me a good part of the time" },
+  { value: "Very Often", gloss: "Applied to me very much, or most of the time" },
+];
+
+/* Upper bound of each band, matching scripts/model.py. Max score is 42. */
+const MAX_SCORE = 42;
+const BANDS = {
+  depression: [9, 13, 20, 27],
+  anxiety: [7, 9, 14, 19],
+  stress: [14, 18, 25, 33],
+};
+const BAND_KEYS = ["normal", "mild", "moderate", "severe", "extreme"];
+const DEPRESSION_THRESHOLD = 13;
+
+const SEVERITY_RANK = {
   None: 0,
   Normal: 0,
   Mild: 1,
@@ -9,6 +56,7 @@
 
 const SCALE_BLURBS = {
   depression: {
+    Normal: "Within the typical range for low mood and loss of interest.",
     Mild: "You reported some low mood and loss of interest that are worth monitoring.",
     Moderate:
       "Your answers suggest a noticeable level of low mood, low energy, or negative self-view.",
@@ -18,6 +66,7 @@ const SCALE_BLURBS = {
       "Your answers indicate very intense depressive symptoms. Professional support is strongly encouraged.",
   },
   anxiety: {
+    Normal: "Within the typical range for worry and physical signs of anxiety.",
     Mild: "You reported some worry or physical anxiety signs that are worth keeping an eye on.",
     Moderate:
       "Your answers suggest noticeable anxiety, worry, tension, or bodily symptoms that may be hard to manage alone.",
@@ -27,6 +76,7 @@ const SCALE_BLURBS = {
       "Your answers indicate very intense anxiety. Speaking with a professional can help you feel safer and more in control.",
   },
   stress: {
+    Normal: "Within the typical range for tension and irritability.",
     Mild: "You reported some tension and irritability that are worth monitoring.",
     Moderate:
       "Your answers suggest you have been finding it difficult to relax and may be overreacting to pressure.",
@@ -49,6 +99,10 @@ function severityRank(severity) {
   return SEVERITY_RANK[severity] ?? 0;
 }
 
+function severityKey(severity) {
+  return BAND_KEYS[severityRank(severity)] || "normal";
+}
+
 function computeFutureSeverity(score) {
   const n = Number(score);
   if (n <= 9) return "Normal";
@@ -58,545 +112,387 @@ function computeFutureSeverity(score) {
   return "Extremely Severe";
 }
 
-function highestSeverity(data) {
-  const severities = [
-    data.depression_severity,
-    data.anxiety_severity,
-    data.stress_severity,
-    data.futureSeverity,
-  ];
-  return severities.reduce(
-    (max, s) => (severityRank(s) > severityRank(max) ? s : max),
-    "None",
-  );
+function pill(severity) {
+  return `<span class="sev-pill sev-pill--${severityKey(severity)}">${escapeHtml(severity)}</span>`;
 }
 
-function severityPillClass(severity) {
-  const map = {
-    Normal: "sev-pill--normal",
-    Mild: "sev-pill--mild",
-    Moderate: "sev-pill--moderate",
-    Severe: "sev-pill--severe",
-    "Extremely Severe": "sev-pill--extreme",
-  };
-  return map[severity] || "sev-pill--normal";
+function icon(id) {
+  return `<svg class="ico" aria-hidden="true"><use href="#${id}" /></svg>`;
 }
 
-function iconSvg(name) {
-  const icons = {
-    info: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg>`,
-    chart: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/></svg>`,
-    trend: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 1 5.814-5.518l2.74-1.22m0 0-5.94-2.281m5.94 2.28-2.28 5.941"/></svg>`,
-    doc: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>`,
-    bulb: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 0 0 1.5-.189m-1.5.189a6.01 6.01 0 0 1-1.5-.189m3.75 7.478a12.06 12.06 0 0 1-4.5 0m3.75 2.383a14.406 14.406 0 0 1-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 1 0-7.517 0c.85.493 1.509 1.333 1.509 2.316V18"/></svg>`,
-    check: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clip-rule="evenodd"/></svg>`,
-    book: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"/></svg>`,
-    warn: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>`,
-  };
-  return icons[name] || "";
+/* ---------- Results rendering ---------- */
+
+function bandBarHTML(score, thresholds, severity, label) {
+  const edges = [0, ...thresholds.map((t) => t + 0.5), MAX_SCORE];
+  const current = severityKey(severity);
+  const segs = BAND_KEYS.map((key, i) => {
+    const width = ((edges[i + 1] - edges[i]) / MAX_SCORE) * 100;
+    const on = key === current ? " is-current" : "";
+    return `<span class="band__seg${on}" data-sev="${key}" style="width:${width}%"></span>`;
+  }).join("");
+  const at = Math.min(Math.max(Number(score) / MAX_SCORE, 0), 1) * 100;
+  return `
+    <div class="band" role="img" aria-label="${escapeHtml(label)} score ${escapeHtml(score)} out of ${MAX_SCORE}, in the ${escapeHtml(severity)} band">
+      <div class="band__track">${segs}</div>
+      <span class="band__marker" data-sev="${current}" style="--at:${at}%"></span>
+      <div class="band__axis" aria-hidden="true"><span>0</span><span>${MAX_SCORE}</span></div>
+    </div>`;
 }
 
-function buildInterpretationHTML(data) {
-  const likelihoodPct = (
-    Number(data.depression_increase_likelihood) * 100
-  ).toFixed(2);
-  const magnitudeVal = Number(data.depression_increase_magnitude).toFixed(2);
-  const DEPRESSION_THRESHOLD = 13;
-  const futureScore = (
-    Number(data.depression_increase_magnitude) + DEPRESSION_THRESHOLD
-  ).toFixed(2);
-  const futureSev = data.futureSeverity || computeFutureSeverity(futureScore);
-
-  const highest = highestSeverity({ ...data, futureSeverity: futureSev });
-  const highestRank = severityRank(highest);
-  const depressionRank = severityRank(data.depression_severity);
-  const likelihoodNum = Number(data.depression_increase_likelihood);
-  const showCrisis =
-    highestRank >= 3 || (depressionRank >= 2 && likelihoodNum >= 0.5);
-
+function scaleRowsHTML(data) {
   const scales = [
-    {
-      label: "Depression",
-      score: data.depression_score,
-      severity: data.depression_severity,
-      key: "depression",
-    },
-    {
-      label: "Anxiety",
-      score: data.anxiety_score,
-      severity: data.anxiety_severity,
-      key: "anxiety",
-    },
-    {
-      label: "Stress",
-      score: data.stress_score,
-      severity: data.stress_severity,
-      key: "stress",
-    },
+    { label: "Depression", key: "depression", score: data.depression_score, severity: data.depression_severity },
+    { label: "Anxiety", key: "anxiety", score: data.anxiety_score, severity: data.anxiety_severity },
+    { label: "Stress", key: "stress", score: data.stress_score, severity: data.stress_severity },
   ];
-
-  const scoreRows = scales
+  return scales
     .map(
-      ({ label, score, severity }) => `
-      <div class="interp-score-row" data-severity="${escapeHtml(severity)}">
-        <p class="interp-score-row__text">
-          Your ${escapeHtml(label.toLowerCase())} score is
-          <strong>${escapeHtml(score)}</strong>
-        </p>
-        <span class="sev-pill ${severityPillClass(severity)}">${escapeHtml(severity)}</span>
-      </div>`,
-    )
-    .join("");
-
-  let meaningBody = "";
-  const elevated = scales.filter(({ severity }) => severityRank(severity) >= 1);
-  if (elevated.length === 0) {
-    meaningBody = `<p>Your current screening indicates that scores fall within the normal range. Continue healthy routines and check in with yourself regularly.</p>`;
-  } else {
-    meaningBody = `<ul class="interp-meaning-list">${elevated
-      .map(({ label, severity, key }) => {
-        const blurb = SCALE_BLURBS[key][severity];
-        return blurb
-          ? `<li data-severity="${escapeHtml(severity)}"><strong>${escapeHtml(label)} (${escapeHtml(severity)})</strong> — ${escapeHtml(blurb)}</li>`
-          : "";
-      })
-      .join("")}</ul>`;
-  }
-
-  let recommendationItems = [];
-  let recommendationIntro = "";
-  if (highestRank <= 1) {
-    recommendationIntro =
-      "Your results are in a lower range. To support wellbeing, consider:";
-    recommendationItems = [
-      "Maintain regular sleep, meals, and gentle physical activity when possible.",
-      "Stay connected with people you trust; isolation can worsen low mood and anxiety.",
-      "Use brief grounding or breathing exercises when stress builds.",
-      "If subtle changes persist for two weeks or more, consider speaking with a counselor or GP.",
-    ];
-  } else if (highestRank === 2) {
-    recommendationIntro =
-      "Your responses suggest moderate distress. Early support can help:";
-    recommendationItems = [
-      "Consider scheduling time with a counselor, GP, or licensed mental health professional.",
-      "Talk with a trusted friend, family member, or teacher about how you have been feeling.",
-      "Protect sleep, rest, and limits on alcohol or stimulants if they worsen how you feel.",
-      "Review scoring bands and self-care ideas on the Information page.",
-    ];
-  } else {
-    recommendationIntro =
-      "Your screening shows elevated symptoms. Professional support is strongly encouraged:";
-    recommendationItems = [
-      "Contact a licensed therapist, psychologist, psychiatrist, or your local clinical service.",
-      "Let a trusted family member or close support person know what you are experiencing.",
-      "If you feel unsafe or in immediate danger, use emergency or crisis channels below.",
-    ];
-  }
-
-  const recommendationList = recommendationItems
-    .map(
-      (item) => `
-      <li>
-        <span class="interp-rec__icon">${iconSvg("check")}</span>
-        <span>${escapeHtml(item)}</span>
+      ({ label, key, score, severity }) => `
+      <li class="scale" data-sev="${severityKey(severity)}">
+        <div class="scale__top">
+          <h3 class="scale__name">${label}</h3>
+          <p class="scale__score"><strong>${escapeHtml(score)}</strong> of ${MAX_SCORE}</p>
+          ${pill(severity)}
+        </div>
+        ${bandBarHTML(score, BANDS[key], severity, label)}
+        <p class="scale__blurb">${escapeHtml(SCALE_BLURBS[key][severity] || "")}</p>
       </li>`,
     )
     .join("");
-
-  const crisis = showCrisis
-    ? `
-    <section class="interp-card interp-card--crisis" role="region" aria-label="Crisis resources">
-      <h3 class="interp-card__title">
-        <span class="interp-card__icon">${iconSvg("warn")}</span>
-        Immediate help
-      </h3>
-      <p>
-        If you or someone else is in <strong>immediate danger</strong>, call your
-        local emergency number — <strong>117</strong> or <strong>911</strong> in
-        the Philippines, <strong>999</strong> in the UK, <strong>911</strong> in
-        the US.
-      </p>
-      <ul class="interp-crisis-list">
-        <li><strong>NCMH Crisis Hotline (PH)</strong> — 1553 · 0917-899-8727 · 0966-351-4518</li>
-        <li><strong>Hopeline Philippines</strong> — 2919 · 0917-558-4673 · 0918-873-4673</li>
-        <li><strong>In Touch Crisis Lines</strong> — (02) 8893-7603 · 0917-800-1123</li>
-        <li><strong>988 Lifeline (US)</strong> — call or text <a href="tel:988">988</a></li>
-        <li><strong>Crisis Text Line</strong> — text <strong>HOME</strong> to 741741</li>
-        <li><a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a> for local helplines</li>
-      </ul>
-      <p><a class="interp-inline-link" href="/info#crisis">More crisis resources on the Info page →</a></p>
-    </section>`
-    : "";
-
-  return `
-    <aside class="interp-notice">
-      <span class="interp-notice__icon">${iconSvg("info")}</span>
-      <div>
-        <p class="interp-notice__label">System notice</p>
-        <p>
-          This tool provides educational DASS-21 screening and predictive
-          statistical modeling. It is <strong>not</strong> a diagnosis, prescription,
-          or substitute for professional clinical assessment.
-        </p>
-      </div>
-    </aside>
-
-    <section class="interp-card">
-      <h3 class="interp-card__title">
-        <span class="interp-card__icon">${iconSvg("chart")}</span>
-        DASS-21 subscale results
-      </h3>
-      <div class="interp-score-list">${scoreRows}</div>
-    </section>
-
-    <section class="interp-card">
-      <h3 class="interp-card__title">
-        <span class="interp-card__icon">${iconSvg("trend")}</span>
-        Predictive insights
-      </h3>
-      <div class="interp-metrics">
-        <article class="interp-metric">
-          <span class="interp-metric__icon">${iconSvg("trend")}</span>
-          <p class="interp-metric__label">Escalation likelihood</p>
-          <p class="interp-metric__value">${escapeHtml(likelihoodPct)}%</p>
-          <p class="interp-metric__caption">Past mild depression threshold (&gt;13)</p>
-        </article>
-        <article class="interp-metric">
-          <span class="interp-metric__icon">${iconSvg("chart")}</span>
-          <p class="interp-metric__label">Threshold deviation</p>
-          <p class="interp-metric__value">${escapeHtml(magnitudeVal)} pts</p>
-          <p class="interp-metric__caption">Relative to mild cut-off (score of 13)</p>
-        </article>
-      </div>
-      <div class="interp-projected">
-        <p>
-          Projected progression score:
-          <strong>${escapeHtml(futureScore)}</strong>
-        </p>
-        <span class="sev-pill ${severityPillClass(futureSev)}">${escapeHtml(futureSev)}</span>
-      </div>
-      <p class="interp-note">
-        These metrics come from logistic and linear models trained on survey
-        data. They are statistical projections for education—not a forecast of
-        your personal future.
-      </p>
-    </section>
-
-    <section class="interp-card">
-      <h3 class="interp-card__title">
-        <span class="interp-card__icon">${iconSvg("doc")}</span>
-        Symptom categorization &amp; meaning
-      </h3>
-      ${meaningBody}
-    </section>
-
-    <section class="interp-card">
-      <h3 class="interp-card__title">
-        <span class="interp-card__icon">${iconSvg("bulb")}</span>
-        Action recommendations
-      </h3>
-      <p>${escapeHtml(recommendationIntro)}</p>
-      <ul class="interp-rec-list">${recommendationList}</ul>
-    </section>
-
-    ${crisis}
-
-    <section class="interp-card interp-card--docs">
-      <span class="interp-docs__icon">${iconSvg("book")}</span>
-      <div>
-        <p class="interp-docs__label">Documentation</p>
-        <p>
-          Review score cut-offs, severity bands, and methodology on the
-          <a class="interp-inline-link" href="/info">Information &amp; resources page</a>.
-        </p>
-      </div>
-    </section>`;
 }
 
+function outlookHTML(d) {
+  const pct = (Number(d.depression_increase_likelihood) * 100).toFixed(1);
+  const mag = Number(d.depression_increase_magnitude);
+  const magText = `${mag >= 0 ? "+" : "−"}${Math.abs(mag).toFixed(2)}`;
+  const future = (mag + DEPRESSION_THRESHOLD).toFixed(2);
+  return `
+    <div class="outlook__intro">
+      <h2 id="outlook-title" class="results-h2">Depression outlook</h2>
+      <p>
+        Using your anxiety and stress scores, two statistical models estimate
+        how depression scores tend to move for people with similar answers.
+      </p>
+    </div>
+    <dl class="outlook__list">
+      <div class="outlook__row">
+        <dt>Chance of scoring above the mild range (over ${DEPRESSION_THRESHOLD})</dt>
+        <dd>${escapeHtml(pct)}%</dd>
+      </div>
+      <div class="outlook__row">
+        <dt>Distance from the mild cut-off of ${DEPRESSION_THRESHOLD}</dt>
+        <dd>${escapeHtml(magText)} <small>points</small></dd>
+      </div>
+      <div class="outlook__row">
+        <dt>Projected depression score</dt>
+        <dd>${escapeHtml(future)} ${pill(d.futureSeverity)}</dd>
+      </div>
+    </dl>
+    <p class="outlook__note">
+      These are projections from logistic and linear regression models trained
+      on survey data. They describe a group trend, not your personal future.
+    </p>`;
+}
+
+function guidanceHTML(highestRank) {
+  let intro;
+  let items;
+  if (highestRank <= 1) {
+    intro = "Your results are in a lower range. To support your wellbeing:";
+    items = [
+      "Keep regular sleep, meals, and gentle physical activity when possible.",
+      "Stay connected with people you trust; isolation can worsen low mood and anxiety.",
+      "Use brief grounding or breathing exercises when stress builds.",
+      "If small changes persist for two weeks or more, consider speaking with a counselor or GP.",
+    ];
+  } else if (highestRank === 2) {
+    intro = "Your responses suggest moderate distress. Early support can help:";
+    items = [
+      "Consider booking time with a counselor, GP, or licensed mental health professional.",
+      "Talk with a trusted friend, family member, or teacher about how you have been feeling.",
+      "Protect sleep and rest, and limit alcohol or stimulants if they make you feel worse.",
+      "Read about scoring bands and self-care ideas on the Information page.",
+    ];
+  } else {
+    intro =
+      "Your screening shows elevated symptoms. Professional support is strongly encouraged:";
+    items = [
+      "Contact a licensed therapist, psychologist, psychiatrist, or your local clinical service.",
+      "Let a trusted family member or close support person know what you are experiencing.",
+      "If you feel unsafe or in immediate danger, use the crisis lines at the top of this page.",
+    ];
+  }
+  return `
+    <h2 id="guidance-title" class="results-h2">What you can do next</h2>
+    <p class="guidance__intro">${escapeHtml(intro)}</p>
+    <ul class="guidance__list">
+      ${items.map((t) => `<li>${icon("i-check")}<span>${escapeHtml(t)}</span></li>`).join("")}
+    </ul>`;
+}
+
+function crisisHTML() {
+  return `
+    <aside class="crisis" aria-labelledby="crisis-title">
+      <h2 id="crisis-title" class="crisis__title">${icon("i-alert")}Talk to someone now</h2>
+      <p>
+        If you or someone else is in immediate danger, call your local emergency
+        number: <strong>117</strong> or <strong>911</strong> in the Philippines,
+        <strong>999</strong> in the UK, <strong>911</strong> in the US.
+      </p>
+      <ul class="crisis__list">
+        <li><strong>NCMH Crisis Hotline (PH)</strong> <span><a href="tel:1553">1553</a>, <a href="tel:09178998727">0917-899-8727</a>, <a href="tel:09663514518">0966-351-4518</a></span></li>
+        <li><strong>Hopeline Philippines</strong> <span><a href="tel:2919">2919</a>, <a href="tel:09175584673">0917-558-4673</a>, <a href="tel:09188734673">0918-873-4673</a></span></li>
+        <li><strong>In Touch Crisis Lines</strong> <span><a href="tel:0288937603">(02) 8893-7603</a>, <a href="tel:09178001123">0917-800-1123</a></span></li>
+        <li><strong>988 Lifeline (US)</strong> <span>call or text <a href="tel:988">988</a></span></li>
+        <li><strong>Crisis Text Line</strong> <span>text HOME to 741741</span></li>
+      </ul>
+      <p class="crisis__more">
+        Elsewhere, find a local line at
+        <a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a>,
+        or see <a href="/info#crisis">all crisis resources</a>.
+      </p>
+    </aside>`;
+}
+
+/* ---------- Page controller ---------- */
+
 document.addEventListener("DOMContentLoaded", () => {
-  const questionList = document.getElementById("question-list");
-  const returnBtn = document.getElementById("return");
-  const nextBtn = document.getElementById("next");
-  const completeOverlay = document.getElementById("assessment-complete");
-  const restartBtn = document.getElementById("restart-assessment");
-  const interpretBtn = document.getElementById("interpret-findings-btn");
-  const interpretationModal = document.getElementById(
-    "findings-interpretation-modal",
-  );
-  const interpretationBody = document.getElementById("interpretation-body");
-  const interpretationClose = document.getElementById("interpretation-close");
-  const interpretationBackdrop =
-    interpretationModal?.querySelector("[data-close-modal]");
+  const stageQuestions = document.getElementById("stage-questions");
+  const stageResults = document.getElementById("stage-results");
+  const form = document.getElementById("question-form");
+  const countEl = document.getElementById("q-count");
+  const textEl = document.getElementById("q-text");
+  const optionsEl = document.getElementById("q-options");
+  const errorEl = document.getElementById("q-error");
+  const backBtn = document.getElementById("q-back");
+  const nextBtn = document.getElementById("q-next");
+  const nextLabel = nextBtn.querySelector(".btn__label");
+  const retakeBtn = document.getElementById("retake");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  let lastFindings = null;
+  const answers = new Array(QUESTIONS.length).fill(null);
+  let current = 0;
+  let submitting = false;
 
-  const DScore = document.getElementById("D-score");
-  const DSeverity = document.getElementById("D-severity");
-  const AScore = document.getElementById("A-score");
-  const ASeverity = document.getElementById("A-severity");
-  const SScore = document.getElementById("S-score");
-  const SSeverity = document.getElementById("S-severity");
-  const likelihood = document.getElementById("likelihood");
-  const magnitude = document.getElementById("magnitude");
-  const future = document.getElementById("future");
-  const futureSeverity = document.getElementById("future-severity");
-
-  const questions = [
-    "I felt that I had nothing to look forward to",
-    "I was unable to become enthusiastic about anything",
-    "I feel like I am not worth anything as a person",
-    "I believe that life is meaningless",
-    "I couldn't seem to experience any positive feelings at all",
-    "I found it difficult to work up the initiative to do things",
-    "I was downhearted and blue",
-    "I was aware of dryness of my mouth",
-    "I experienced breathing difficulty (e.g. excessively rapid breathing, breathlessness in the absence of physical exertion)",
-    "I experienced trembling (e.g. in the hands)",
-    "I was worried about situations in which I might panic and make a fool of myself",
-    "I felt I was close to panic",
-    "I was aware of the action of my heart in the absence of physical exertion (e.g. sense of heart rate increase, heart missing a beat)",
-    "I felt scared without any good reason",
-    "I found it hard to wind down",
-    "I tended to over-react to situations",
-    "I felt that I was using a lot of nervous energy",
-    "I found myself getting agitated",
-    "I found it difficult to relax",
-    "I was intolerant of anything that kept me from getting on with what I was doing",
-    "I felt that I was rather touchy",
-  ];
-
-  const choices = ["Never", "Sometimes", "Often", "Very Often"];
-  let count = 0;
-
-  questions.forEach((question) => {
-    const li = document.createElement("li");
-    const p = document.createElement("p");
-    const select = document.createElement("select");
-
-    count += 1;
-    p.innerHTML = `${count}. ${question}`;
-
-    choices.forEach((choice) => {
-      const option = document.createElement("option");
-      option.innerHTML = choice;
-      option.setAttribute("value", choice);
-      select.appendChild(option);
-    });
-
-    if (count <= 7) {
-      select.setAttribute("class", "D-question");
-    } else if (count <= 14) {
-      select.setAttribute("class", "A-question");
-    } else {
-      select.setAttribute("class", "S-question");
+  /* Rail: one button per question, grouped by subscale */
+  const railSteps = [];
+  document.querySelectorAll(".rail__group").forEach((group, g) => {
+    const list = group.querySelector(".rail__steps");
+    for (let i = 0; i < GROUP_SIZE; i++) {
+      const index = g * GROUP_SIZE + i;
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "rail__step";
+      btn.addEventListener("click", () => goTo(index));
+      li.appendChild(btn);
+      list.appendChild(li);
+      railSteps.push(btn);
     }
-
-    li.append(p, select);
-    questionList.appendChild(li);
   });
 
-  const groups = [
-    document.querySelectorAll(".D-question"),
-    document.querySelectorAll(".A-question"),
-    document.querySelectorAll(".S-question"),
-  ];
-  let currentGroupIndex = 0;
-  const stepEls = document.querySelectorAll(".stepper__step");
+  /* Answer options: built once, re-used for every question */
+  const radios = CHOICES.map((choice, i) => {
+    const label = document.createElement("label");
+    label.className = "option";
+    label.innerHTML = `
+      <input type="radio" name="answer" value="${escapeHtml(choice.value)}" />
+      <span class="option__key" aria-hidden="true">${i + 1}</span>
+      <span class="option__text">
+        <span class="option__value">${escapeHtml(choice.value)}</span>
+        <span class="option__gloss">${escapeHtml(choice.gloss)}</span>
+      </span>
+      <span class="option__meter" aria-hidden="true">${[1, 2, 3]
+        .map((n) => `<i class="${n <= i ? "is-on" : ""}"></i>`)
+        .join("")}</span>`;
+    optionsEl.appendChild(label);
+    return label.querySelector("input");
+  });
 
-  function updateStepper(index) {
-    stepEls.forEach((el) => {
-      const step = Number(el.getAttribute("data-step"));
-      el.classList.toggle("is-active", step === index);
+  function firstUnanswered() {
+    const i = answers.indexOf(null);
+    return i === -1 ? QUESTIONS.length - 1 : i;
+  }
+
+  function updateRail() {
+    const reachable = firstUnanswered();
+    railSteps.forEach((btn, i) => {
+      const done = answers[i] !== null;
+      btn.classList.toggle("is-done", done);
+      btn.disabled = i > reachable && !done;
+      if (i === current) btn.setAttribute("aria-current", "step");
+      else btn.removeAttribute("aria-current");
+      btn.setAttribute(
+        "aria-label",
+        `Question ${i + 1}${done ? ", answered" : ""}`,
+      );
+    });
+    document.querySelectorAll(".rail__group").forEach((group, g) => {
+      group.classList.toggle(
+        "is-active",
+        Math.floor(current / GROUP_SIZE) === g,
+      );
     });
   }
 
-  const nextLabelEl = nextBtn.querySelector(".btn__label");
+  function render({ focus = false, animate = true } = {}) {
+    const group = GROUP_NAMES[Math.floor(current / GROUP_SIZE)];
+    countEl.textContent = `${group}, question ${current + 1} of ${QUESTIONS.length}`;
+    textEl.textContent = QUESTIONS[current];
+    radios.forEach((r) => {
+      r.checked = r.value === answers[current];
+    });
+    errorEl.hidden = true;
+    backBtn.disabled = current === 0;
+    const isLast = current === QUESTIONS.length - 1;
+    nextLabel.textContent = isLast ? "See my results" : "Next";
+    nextBtn.dataset.label = nextLabel.textContent;
+    updateRail();
 
-  function setNextButtonLabel(text) {
-    if (nextLabelEl) {
-      nextLabelEl.textContent = text;
-      nextBtn.dataset.label = text;
+    if (animate && !reduceMotion.matches) {
+      form.classList.remove("is-entering");
+      void form.offsetWidth;
+      form.classList.add("is-entering");
     }
+    if (focus) textEl.focus({ preventScroll: true });
   }
 
-  function updateNavButtons() {
-    if (currentGroupIndex === 0) {
-      returnBtn.classList.add("btn--back-muted");
-      returnBtn.classList.remove("btn--back-active");
+  function goTo(index, opts = { focus: true }) {
+    current = Math.max(0, Math.min(index, QUESTIONS.length - 1));
+    render(opts);
+  }
+
+  function showError(message) {
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+  }
+
+  function advance() {
+    if (answers[current] === null) {
+      showError("Choose an answer to continue.");
+      radios[0].focus();
+      return;
+    }
+    if (current < QUESTIONS.length - 1) {
+      goTo(current + 1);
     } else {
-      returnBtn.classList.remove("btn--back-muted");
-      returnBtn.classList.add("btn--back-active");
-    }
-    setNextButtonLabel(
-      currentGroupIndex === groups.length - 1 ? "Submit" : "Next",
-    );
-  }
-
-  function showGroup(index) {
-    groups.forEach((group, i) => {
-      group.forEach((element) => {
-        element.parentElement.style.display = i === index ? "block" : "none";
-      });
-    });
-    updateStepper(index);
-    updateNavButtons();
-  }
-
-  showGroup(currentGroupIndex);
-
-  function showCompletionOverlay() {
-    completeOverlay.removeAttribute("hidden");
-    completeOverlay.classList.add("is-visible");
-    restartBtn.focus();
-  }
-
-  function hideCompletionOverlay() {
-    completeOverlay.classList.remove("is-visible");
-    completeOverlay.setAttribute("hidden", "");
-  }
-
-  function openInterpretationModal() {
-    if (!lastFindings || !interpretationModal) return;
-    interpretationBody.innerHTML = buildInterpretationHTML(lastFindings);
-    interpretationModal.removeAttribute("hidden");
-    document.body.classList.add("modal-open");
-    interpretationClose?.focus();
-  }
-
-  function closeInterpretationModal() {
-    if (!interpretationModal) return;
-    interpretationModal.setAttribute("hidden", "");
-    document.body.classList.remove("modal-open");
-  }
-
-  function getModalFocusables() {
-    if (!interpretationModal) return [];
-    return Array.from(
-      interpretationModal.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      ),
-    ).filter((el) => !el.disabled && el.offsetParent !== null);
-  }
-
-  if (interpretationModal) {
-    interpretationModal.addEventListener("keydown", (e) => {
-      if (e.key !== "Tab" || interpretationModal.hasAttribute("hidden")) return;
-      const focusables = getModalFocusables();
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+      const missing = firstUnanswered();
+      if (answers[missing] === null) {
+        goTo(missing);
+        showError("This question still needs an answer.");
+        return;
       }
-    });
+      submit();
+    }
   }
 
-  interpretBtn?.addEventListener("click", openInterpretationModal);
-  interpretationClose?.addEventListener("click", closeInterpretationModal);
-  interpretationBackdrop?.addEventListener("click", closeInterpretationModal);
+  /* Selecting an answer only records it; the Next button moves on. */
+  function choose(value) {
+    answers[current] = value;
+    errorEl.hidden = true;
+    updateRail();
+  }
+
+  radios.forEach((r) => {
+    r.addEventListener("change", () => choose(r.value));
+  });
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!submitting) advance();
+  });
+
+  backBtn.addEventListener("click", () => {
+    if (current > 0) goTo(current - 1);
+  });
 
   document.addEventListener("keydown", (e) => {
-    if (
-      e.key === "Escape" &&
-      interpretationModal &&
-      !interpretationModal.hasAttribute("hidden")
-    ) {
-      closeInterpretationModal();
+    if (stageQuestions.hidden || submitting) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === "INPUT" && document.activeElement.type !== "radio") return;
+    const n = Number(e.key);
+    if (n >= 1 && n <= CHOICES.length) {
+      e.preventDefault();
+      radios[n - 1].checked = true;
+      radios[n - 1].focus({ preventScroll: true });
+      choose(CHOICES[n - 1].value);
     }
   });
 
-  function resetAssessment() {
-    document.querySelectorAll(".question-list select").forEach((select) => {
-      select.selectedIndex = 0;
-    });
-    currentGroupIndex = 0;
-    showGroup(currentGroupIndex);
-  }
+  /* ---------- Submit + results ---------- */
 
-  restartBtn.addEventListener("click", () => {
-    hideCompletionOverlay();
-    resetAssessment();
-    lastFindings = null;
-    if (interpretBtn) interpretBtn.disabled = true;
-    closeInterpretationModal();
-  });
-
-  nextBtn.addEventListener("click", () => {
-    if (currentGroupIndex < groups.length - 1) {
-      currentGroupIndex++;
-      showGroup(currentGroupIndex);
-    } else {
-      computeDASS();
-    }
-  });
-
-  returnBtn.addEventListener("click", () => {
-    if (currentGroupIndex > 0) {
-      currentGroupIndex--;
-      showGroup(currentGroupIndex);
-    }
-  });
-
-  function gatherAnswers(categoryClass) {
-    const answers = [];
-    document.querySelectorAll(`.${categoryClass}`).forEach((select) => {
-      answers.push(select.value);
-    });
-    return answers;
-  }
-
-  async function computeDASS() {
-    const dAnswers = gatherAnswers("D-question");
-    const aAnswers = gatherAnswers("A-question");
-    const sAnswers = gatherAnswers("S-question");
-
-    setButtonLoading(nextBtn, true, { loadingLabel: "Submitting..." });
-
+  async function submit() {
+    submitting = true;
+    errorEl.hidden = true;
+    setButtonLoading(nextBtn, true, { loadingLabel: "Calculating…" });
     try {
       const res = await fetch("/computeDASS", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          dAnswers: dAnswers,
-          aAnswers: aAnswers,
-          sAnswers: sAnswers,
+          dAnswers: answers.slice(0, 7),
+          aAnswers: answers.slice(7, 14),
+          sAnswers: answers.slice(14, 21),
         }),
       });
-
-      if (!res.ok) {
-        throw new Error(`Request failed (${res.status})`);
-      }
-
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
-      DScore.innerHTML = data.depression_score;
-      DSeverity.innerHTML = data.depression_severity;
-      AScore.innerHTML = data.anxiety_score;
-      ASeverity.innerHTML = data.anxiety_severity;
-      SScore.innerHTML = data.stress_score;
-      SSeverity.innerHTML = data.stress_severity;
-      likelihood.innerHTML = `${(
-        Number(data.depression_increase_likelihood) * 100
-      ).toFixed(2)}%`;
-      magnitude.innerHTML = `${Number(
-        data.depression_increase_magnitude,
-      ).toFixed(2)}`;
-      const futureScoreNum = Number(data.depression_increase_magnitude + 13);
-      future.innerHTML = futureScoreNum.toFixed(2);
-      const futureSev = computeFutureSeverity(futureScoreNum);
-      futureSeverity.innerHTML = futureSev;
-
-      lastFindings = { ...data, futureSeverity: futureSev };
-      if (interpretBtn) interpretBtn.disabled = false;
-
-      showCompletionOverlay();
+      await clearButtonLoading(nextBtn, { minDuration: 700 });
+      showResults(data);
     } catch (error) {
-      console.error("Error computing DASS: ", error);
+      console.error("Error computing DASS:", error);
+      await clearButtonLoading(nextBtn);
+      showError(
+        "Your results couldn't be calculated. Check your connection and select See my results again.",
+      );
     } finally {
-      await clearButtonLoading(nextBtn, { minDuration: 1000 });
+      submitting = false;
     }
   }
+
+  function showResults(raw) {
+    const futureScore =
+      Number(raw.depression_increase_magnitude) + DEPRESSION_THRESHOLD;
+    const data = { ...raw, futureSeverity: computeFutureSeverity(futureScore) };
+
+    const highestRank = Math.max(
+      ...[
+        data.depression_severity,
+        data.anxiety_severity,
+        data.stress_severity,
+        data.futureSeverity,
+      ].map(severityRank),
+    );
+    const showCrisis =
+      highestRank >= 3 ||
+      (severityRank(data.depression_severity) >= 2 &&
+        Number(data.depression_increase_likelihood) >= 0.5);
+
+    document.getElementById("crisis-slot").innerHTML = showCrisis
+      ? crisisHTML()
+      : "";
+    document.getElementById("scale-list").innerHTML = scaleRowsHTML(data);
+    document.getElementById("outlook").innerHTML = outlookHTML(data);
+    document.getElementById("guidance").innerHTML = guidanceHTML(highestRank);
+
+    stageQuestions.hidden = true;
+    stageResults.hidden = false;
+    stageResults.classList.remove("is-revealed");
+    window.scrollTo({ top: 0 });
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => stageResults.classList.add("is-revealed")),
+    );
+    document.getElementById("results-title").focus({ preventScroll: true });
+  }
+
+  retakeBtn.addEventListener("click", () => {
+    answers.fill(null);
+    stageResults.hidden = true;
+    stageQuestions.hidden = false;
+    window.scrollTo({ top: 0 });
+    goTo(0);
+  });
+
+  render({ animate: false });
 });

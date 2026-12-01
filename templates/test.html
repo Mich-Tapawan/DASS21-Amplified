@@ -9,16 +9,28 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body>
-    <header class="app-header">
-      <p class="app-header__title">DASS21 — Amplified</p>
+  <body class="landing-body test-body">
+    <!-- Icons: Heroicons v2.2.0 (MIT) -->
+    <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true">
+      <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" /></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.75 6 6 9-13.5" /></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M15.75 19.5 8.25 12l7.5-7.5" /></symbol>
+      <symbol id="i-retake" viewBox="0 0 24 24"><path d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></symbol>
+    </svg>
+    <header class="app-header landing-header">
+      <a class="landing-brand" href="/" aria-label="DASS21 — Amplified home">
+        <span class="landing-brand__mark" aria-hidden="true">
+          <svg><use href="#i-sparkles" /></svg>
+        </span>
+        <span class="app-header__title">DASS21 — Amplified</span>
+      </a>
       <nav class="nav-actions" aria-label="Main navigation">
-        <!-- Icons: Heroicons v2.2.0 (MIT)—https://heroicons.com / https://cdn.jsdelivr.net/npm/heroicons@2.2.0/ -->
-        <a href="/" title="Home" aria-label="Home">
+          <a href="/" title="Home" aria-label="Home">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
@@ -74,162 +86,114 @@
       </nav>
     </header>
 
-    <main class="page-wrap">
-      <div class="page-hero">
-        <h1 class="page-hero__title">DASS-21 Assessment</h1>
-        <p class="page-hero__lede">
-          Complete each section at your own pace, then submit to view scores and
-          projections.
-        </p>
-      </div>
+    <main class="assess">
+      <!-- Stage 1: questionnaire -->
+      <section
+        id="stage-questions"
+        class="assess-stage"
+        aria-labelledby="assess-title"
+      >
+        <div class="assess-head">
+          <h1 id="assess-title" class="assess-title">DASS-21 assessment</h1>
+          <p class="assess-lede">
+            Read each statement and choose how much it applied to you over the
+            past week. There are no right or wrong answers.
+          </p>
+        </div>
 
-      <div class="index-grid">
-        <section
-          class="card index-questionnaire"
-          aria-labelledby="q-heading"
-        >
-          <div class="index-questionnaire__inner">
-            <div class="card__header index-questionnaire__header">
-              <h2 id="q-heading" class="card-heading-noborder">Questionnaire</h2>
-              <div class="stepper" aria-label="Assessment sections">
-                <span class="stepper__step" data-step="0">Depression</span>
-                <span class="stepper__step" data-step="1">Anxiety</span>
-                <span class="stepper__step" data-step="2">Stress</span>
-              </div>
-            </div>
-          <div class="card__body">
-            <div class="form-container">
-              <ul id="question-list" class="question-list"></ul>
-            </div>
-            <div class="form-buttons">
-              <button type="button" id="return" class="btn btn--back-muted">
-                Return
-              </button>
-              <button type="button" id="next" class="btn btn--primary">
-                <span class="btn__label">Next</span>
-              </button>
-            </div>
+        <nav class="rail" aria-label="Question progress">
+          <div class="rail__group" data-group="0">
+            <p class="rail__name">Depression</p>
+            <ol class="rail__steps"></ol>
           </div>
-            <div
-              id="assessment-complete"
-              class="assessment-complete"
-              role="dialog"
-              aria-labelledby="assessment-complete-title"
-              aria-modal="true"
-              hidden
-            >
-              <div class="assessment-complete__panel">
-                <p id="assessment-complete-title" class="assessment-complete__text">
-                  Take assessment again?
-                </p>
-                <button
-                  type="button"
-                  id="restart-assessment"
-                  class="btn btn--primary"
-                >
-                  Start
-                </button>
-              </div>
-            </div>
+          <div class="rail__group" data-group="1">
+            <p class="rail__name">Anxiety</p>
+            <ol class="rail__steps"></ol>
           </div>
-        </section>
-
-        <aside
-          class="index-findings"
-          aria-labelledby="findings-heading"
-        >
-          <div class="card findings-panel">
-            <div class="card__header findings-panel__header">
-              <h2 id="findings-heading">Findings</h2>
-              <button
-                type="button"
-                id="interpret-findings-btn"
-                class="btn btn--primary btn--sm"
-                disabled
-              >
-                View interpretation
-              </button>
-            </div>
-            <div class="card__body findings-panel__body">
-              <div class="dass-results">
-                <article class="metric-card">
-                  <h3 class="metric-card__label">Depression</h3>
-                  <p class="metric-card__value" id="D-score">0</p>
-                  <p class="metric-card__sub">Severity</p>
-                  <p class="metric-card__severity" id="D-severity">None</p>
-                </article>
-                <article class="metric-card">
-                  <h3 class="metric-card__label">Anxiety</h3>
-                  <p class="metric-card__value" id="A-score">0</p>
-                  <p class="metric-card__sub">Severity</p>
-                  <p class="metric-card__severity" id="A-severity">None</p>
-                </article>
-                <article class="metric-card">
-                  <h3 class="metric-card__label">Stress</h3>
-                  <p class="metric-card__value" id="S-score">0</p>
-                  <p class="metric-card__sub">Severity</p>
-                  <p class="metric-card__severity" id="S-severity">None</p>
-                </article>
-              </div>
-
-              <dl class="metrics-list">
-                <div class="metrics-list__row">
-                  <dt>Likelihood of surpassing mild depression</dt>
-                  <dd id="likelihood">None</dd>
-                </div>
-                <div class="metrics-list__row">
-                  <dt>Magnitude of deviation from mild depression</dt>
-                  <dd id="magnitude">0</dd>
-                </div>
-                <div class="metrics-list__row">
-                  <dt>Predicted future depression score</dt>
-                  <dd id="future">0</dd>
-                </div>
-                <div class="metrics-list__row">
-                  <dt>Predicted future depression severity</dt>
-                  <dd id="future-severity">None</dd>
-                </div>
-              </dl>
-            </div>
+          <div class="rail__group" data-group="2">
+            <p class="rail__name">Stress</p>
+            <ol class="rail__steps"></ol>
           </div>
-        </aside>
-      </div>
-    </main>
+        </nav>
 
-    <div
-      id="findings-interpretation-modal"
-      class="interpretation-modal"
-      role="dialog"
-      aria-labelledby="interpretation-title"
-      aria-modal="true"
-      hidden
-    >
-      <div class="interpretation-modal__backdrop" data-close-modal></div>
-      <div class="interpretation-modal__panel" role="document">
-        <div class="interpretation-modal__header">
-          <h2 id="interpretation-title" class="interpretation-modal__title">
-            What your results mean
-          </h2>
-          <button
-            type="button"
-            id="interpretation-close"
-            class="interpretation-modal__close"
-            aria-label="Close"
-          >
-            &times;
+        <form id="question-form" class="qcard" novalidate>
+          <p id="q-count" class="qcard__count" aria-live="polite">
+            Question 1 of 21
+          </p>
+          <fieldset class="qcard__fieldset" aria-labelledby="q-text">
+            <h2 id="q-text" class="qcard__question" tabindex="-1"></h2>
+            <div id="q-options" class="options"></div>
+          </fieldset>
+          <p id="q-error" class="qcard__error" role="alert" hidden></p>
+          <div class="qcard__nav">
+            <button type="button" id="q-back" class="btn btn--outline btn--pill">
+              <svg class="btn__icon btn__icon--lead" aria-hidden="true"><use href="#i-back" /></svg>
+              Back
+            </button>
+            <p class="qcard__hint">Press 1–4 to answer, Enter for next</p>
+            <button type="submit" id="q-next" class="btn btn--primary btn--pill">
+              <span class="btn__label">Next</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Stage 2: results -->
+      <section
+        id="stage-results"
+        class="results"
+        aria-labelledby="results-title"
+        hidden
+      >
+        <div class="results-head">
+          <div>
+            <h1 id="results-title" class="assess-title" tabindex="-1">
+              Your results
+            </h1>
+            <p class="assess-lede">
+              Based on how you felt over the past week. This is an educational
+              screening, not a diagnosis.
+            </p>
+          </div>
+          <button type="button" id="retake" class="btn btn--outline btn--pill">
+            <svg class="btn__icon btn__icon--lead" aria-hidden="true"><use href="#i-retake" /></svg>
+            Retake assessment
           </button>
         </div>
-        <div id="interpretation-body" class="interpretation-modal__body"></div>
-        <div class="interpretation-modal__footer">
-          <a class="interpretation-modal__link" href="/info#crisis"
-            >Crisis resources</a
-          >
-          <a class="interpretation-modal__link" href="/info"
-            >Information &amp; methodology →</a
-          >
-        </div>
-      </div>
-    </div>
+
+        <div id="crisis-slot"></div>
+
+        <section class="results-block" aria-labelledby="scales-title">
+          <h2 id="scales-title" class="results-h2">Subscale scores</h2>
+          <ul id="scale-list" class="scale-list"></ul>
+          <ul class="band-key" aria-label="Severity bands">
+            <li data-sev="normal">Normal</li>
+            <li data-sev="mild">Mild</li>
+            <li data-sev="moderate">Moderate</li>
+            <li data-sev="severe">Severe</li>
+            <li data-sev="extreme">Extremely severe</li>
+          </ul>
+        </section>
+
+        <section
+          id="outlook"
+          class="outlook"
+          aria-labelledby="outlook-title"
+        ></section>
+
+        <section
+          id="guidance"
+          class="results-block guidance"
+          aria-labelledby="guidance-title"
+        ></section>
+
+        <p class="results-foot">
+          Score cut-offs, severity bands and how the predictions work are
+          explained on the
+          <a href="/info">Information &amp; resources page</a>.
+        </p>
+      </section>
+    </main>
 
     <script src="/static/js/loading.js"></script>
     <script src="/static/js/test.js"></script>
